@@ -39,7 +39,7 @@ export const en: Dict = {
   'quickAdd.label': 'Content',
 
   'capture.label': 'Quick capture',
-  'capture.placeholder': 'Capture to Inbox… (Enter to save, Esc to close)',
+  'capture.placeholder': 'Capture to Inbox…',
   'capture.hint': 'Enter to save · Esc to close',
   'capture.saved': 'Saved to Inbox',
 

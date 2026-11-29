@@ -83,7 +83,9 @@ export function QuickCapture() {
         setSaved(true);
         await new Promise((resolve) => window.setTimeout(resolve, SAVED_MS));
         hide();
+        setSaved(false);
       } catch (err) {
+        setSaved(false);
         setError(errorMessage(err));
       } finally {
         setBusy(false);
@@ -101,7 +103,10 @@ export function QuickCapture() {
           autoComplete="off"
           aria-label={t('capture.label')}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            setSaved(false);
+          }}
           onKeyDown={(e) => void onKeyDown(e)}
           placeholder={t('capture.placeholder')}
           className="w-full bg-transparent text-lg text-text outline-none placeholder:text-muted"

@@ -38,7 +38,7 @@ export const vi = {
   'quickAdd.label': 'Nội dung',
 
   'capture.label': 'Ghi nhanh',
-  'capture.placeholder': 'Ghi nhanh vào Inbox… (Enter để lưu, Esc để đóng)',
+  'capture.placeholder': 'Ghi nhanh vào Inbox…',
   'capture.hint': 'Enter để lưu · Esc để đóng',
   'capture.saved': 'Đã lưu vào Inbox',
 
