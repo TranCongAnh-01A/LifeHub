@@ -1,4 +1,5 @@
-import { buildTasksSearch, parseTasksQuery } from './filters';
+import type { Task } from '@/lib/ipc/contract';
+import { buildTasksSearch, countExtraFilters, doneLast, parseTasksQuery } from './filters';
 
 describe('bộ lọc Tasks trên URL', () => {
   it('đọc view, due, status, priority, tag, area, sort', () => {
@@ -29,5 +30,36 @@ describe('bộ lọc Tasks trên URL', () => {
     const s = buildTasksSearch(q);
     expect(parseTasksQuery(new URLSearchParams(s.slice(1)))).toEqual(q);
     expect(buildTasksSearch({ view: 'list', filter: {} })).toBe('');
+  });
+});
+
+describe('doneLast (UX-08)', () => {
+  const mk = (id: string, status: Task['status']) => ({ id, status }) as Task;
+  it('Task đã xong xuống cuối, giữ thứ tự trong từng nhóm', () => {
+    const list = [mk('a', 'Done'), mk('b', 'Todo'), mk('c', 'Done'), mk('d', 'InProgress')];
+    expect(doneLast(list).map((x) => x.id)).toEqual(['b', 'd', 'a', 'c']);
+  });
+  it('không đổi mảng gốc', () => {
+    const list = [mk('a', 'Done'), mk('b', 'Todo')];
+    doneLast(list);
+    expect(list.map((x) => x.id)).toEqual(['a', 'b']);
+  });
+});
+
+describe('countExtraFilters (UX-07)', () => {
+  it('không tính chip hạn và sắp xếp Thủ công', () => {
+    expect(countExtraFilters({ due: 'Today', sort: 'Manual' }, true)).toBe(0);
+  });
+  it('đếm trạng thái, ưu tiên, tag, lĩnh vực, sắp xếp, lưu trữ', () => {
+    const f = {
+      status: ['Todo' as const],
+      priority: ['High' as const],
+      tagId: 't',
+      areaId: 'a',
+      sort: 'DueDate' as const,
+      archived: true,
+    };
+    expect(countExtraFilters(f, true)).toBe(6);
+    expect(countExtraFilters(f, false)).toBe(5);
   });
 });

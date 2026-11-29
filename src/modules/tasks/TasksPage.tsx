@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CheckSquare, Columns3, List, Plus } from 'lucide-react';
+import * as Popover from '@radix-ui/react-popover';
+import { CheckSquare, Columns3, List, Plus, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorState } from '@/components/ui/empty-state';
 import { Kbd } from '@/components/ui/kbd';
@@ -20,6 +21,8 @@ import type { DueFilter, TaskFilter } from '@/lib/ipc/contract';
 import { useUiStore } from '@/app/ui-store';
 import {
   buildTasksSearch,
+  countExtraFilters,
+  doneLast,
   DUES,
   parseTasksQuery,
   PRIORITIES,
@@ -51,12 +54,12 @@ function FilterSelect({
   const t = useT();
   const id = `f-${label}`;
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="flex items-center justify-between gap-2">
       <Label htmlFor={id} className="text-muted">
         {label}
       </Label>
       <Select value={value || ALL} onValueChange={(v) => onChange(v === ALL ? undefined : v)}>
-        <SelectTrigger id={id} className="h-8 min-w-28">
+        <SelectTrigger id={id} className="h-8 w-40">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -104,6 +107,7 @@ export function TasksWorkspace({
   const { data, isLoading, error, refetch } = useTasks(filter);
   const { data: tags = [] } = useTags();
   const { data: areas = [] } = useAreas();
+  const bodyRef = useRef<HTMLDivElement>(null);
 
   const update = (next: Partial<TasksQuery> & { filter?: TaskFilter }) => {
     const params = new URLSearchParams(
@@ -123,7 +127,23 @@ export function TasksWorkspace({
     update({ filter: next });
   };
 
+  /** Đóng panel rồi trả tiêu điểm về dòng/thẻ của Task đó (UX-10). */
+  const closePanel = () => {
+    const closing = id;
+    close();
+    if (!closing) return;
+    window.requestAnimationFrame(() => {
+      const root = bodyRef.current;
+      if (!root) return;
+      const card = root.querySelector<HTMLElement>(`[data-task-card="${CSS.escape(closing)}"]`);
+      const list = root.querySelector<HTMLElement>('[role="listbox"]');
+      (card ?? list)?.focus();
+    });
+  };
+
   const hasFilter = Object.keys(filter).filter((k) => k !== 'projectId').length > 0;
+  const extraCount = countExtraFilters(filter, !projectId);
+  const manualSort = !filter.sort || filter.sort === 'Manual';
   const quick: { value: DueFilter | undefined; label: string }[] = [
     { value: undefined, label: t('tasks.quick.all') },
     ...DUES.map((d) => ({ value: d, label: t(`tasks.quick.${d}` as TKey) })),
@@ -164,7 +184,7 @@ export function TasksWorkspace({
   else
     body = (
       <TaskList
-        tasks={data}
+        tasks={manualSort ? doneLast(data) : data}
         tags={tags}
         ctx={ctx}
         openId={id}
@@ -175,10 +195,19 @@ export function TasksWorkspace({
     );
 
   return (
-    <div className="flex h-full min-w-0">
-      <div className={cn('flex min-w-0 flex-1 flex-col gap-3', !projectId && 'p-6')}>
+    <div className="relative flex h-full min-w-0">
+      <div className={cn('flex min-w-[32rem] flex-1 flex-col gap-3', !projectId && 'p-6')}>
         <div className="flex items-center justify-between gap-3">
-          {heading ?? <h1 className="text-xl font-semibold">{t('tasks.title')}</h1>}
+          {heading ?? (
+            <div className="flex min-w-0 items-baseline gap-2">
+              <h1 className="text-xl font-semibold">{t('tasks.title')}</h1>
+              {data && (
+                <span className="text-sm text-muted tabular-nums" data-testid="tasks-count">
+                  {t('tasks.count', { n: data.length })}
+                </span>
+              )}
+            </div>
+          )}
           <div className="flex items-center gap-2">
             {!forcedView && (
               <div
@@ -210,91 +239,141 @@ export function TasksWorkspace({
           </div>
         </div>
 
-        <div role="group" aria-label={t('tasks.quick')} className="flex flex-wrap gap-1.5">
-          {quick.map((q) => (
-            <button
-              key={q.label}
-              type="button"
-              aria-pressed={filter.due === q.value}
-              onClick={() => patchFilter({ due: q.value })}
-              className={cn(
-                'h-7 rounded-full border px-3 text-xs',
-                filter.due === q.value
-                  ? 'border-primary bg-primary text-primary-fg'
-                  : 'border-border hover:bg-border/60',
-              )}
-            >
-              {q.label}
-            </button>
-          ))}
+        <div className="flex items-start justify-between gap-3">
+          <div role="group" aria-label={t('tasks.quick')} className="flex flex-wrap gap-1.5">
+            {quick.map((q) => (
+              <button
+                key={q.label}
+                type="button"
+                aria-pressed={filter.due === q.value}
+                onClick={() => patchFilter({ due: q.value })}
+                className={cn(
+                  'h-7 rounded-full border px-3 text-xs',
+                  filter.due === q.value
+                    ? 'border-primary bg-primary text-primary-fg'
+                    : 'border-border hover:bg-border/60',
+                )}
+              >
+                {q.label}
+              </button>
+            ))}
+          </div>
+          <Popover.Root>
+            <Popover.Trigger asChild>
+              <Button variant="secondary" size="sm" className="shrink-0">
+                <SlidersHorizontal />
+                {extraCount > 0
+                  ? t('tasks.filter.moreN', { n: extraCount })
+                  : t('tasks.filter.more')}
+              </Button>
+            </Popover.Trigger>
+            <Popover.Portal>
+              <Popover.Content
+                align="end"
+                sideOffset={6}
+                aria-label={t('tasks.filter.more')}
+                className="z-50 w-72 space-y-3 rounded-md border border-border bg-surface p-3 text-text shadow-md"
+              >
+                <FilterSelect
+                  label={t('tasks.filter.status')}
+                  value={filter.status?.[0] ?? ''}
+                  onChange={(v) =>
+                    patchFilter({ status: v ? STATUSES.filter((s) => s === v) : undefined })
+                  }
+                  options={STATUSES.map((s) => ({ value: s, label: t(`status.${s}` as TKey) }))}
+                />
+                <FilterSelect
+                  label={t('tasks.filter.priority')}
+                  value={filter.priority?.[0] ?? ''}
+                  onChange={(v) =>
+                    patchFilter({ priority: v ? PRIORITIES.filter((p) => p === v) : undefined })
+                  }
+                  options={PRIORITIES.map((p) => ({
+                    value: p,
+                    label: t(`priority.${p}` as TKey),
+                  }))}
+                />
+                <FilterSelect
+                  label={t('tasks.filter.tag')}
+                  value={filter.tagId ?? ''}
+                  onChange={(v) => patchFilter({ tagId: v })}
+                  options={tags.map((x) => ({ value: x.id, label: x.name }))}
+                />
+                {!projectId && (
+                  <FilterSelect
+                    label={t('tasks.filter.area')}
+                    value={filter.areaId ?? ''}
+                    onChange={(v) => patchFilter({ areaId: v })}
+                    options={areas.map((a) => ({ value: a.id, label: a.name }))}
+                  />
+                )}
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="f-sort" className="text-muted">
+                    {t('tasks.filter.sort')}
+                  </Label>
+                  <Select
+                    value={filter.sort ?? 'Manual'}
+                    onValueChange={(v) =>
+                      patchFilter({ sort: v === 'Manual' ? undefined : (v as TaskFilter['sort']) })
+                    }
+                  >
+                    <SelectTrigger id="f-sort" className="h-8 w-40">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {SORTS.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {t(`tasks.sort.${s}` as TKey)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Switch
+                    id="f-archived"
+                    checked={!!filter.archived}
+                    onCheckedChange={(v) => patchFilter({ archived: v ? true : undefined })}
+                  />
+                  <Label htmlFor="f-archived">{t('tasks.showArchived')}</Label>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={extraCount === 0}
+                  onClick={() =>
+                    patchFilter({
+                      status: undefined,
+                      priority: undefined,
+                      tagId: undefined,
+                      areaId: undefined,
+                      sort: undefined,
+                      archived: undefined,
+                    })
+                  }
+                >
+                  {t('tasks.filter.clear')}
+                </Button>
+              </Popover.Content>
+            </Popover.Portal>
+          </Popover.Root>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <FilterSelect
-            label={t('tasks.filter.status')}
-            value={filter.status?.[0] ?? ''}
-            onChange={(v) =>
-              patchFilter({ status: v ? STATUSES.filter((s) => s === v) : undefined })
+        <div
+          ref={bodyRef}
+          className="flex min-h-0 flex-1 flex-col"
+          onKeyDown={(e) => {
+            // UX-10: Esc ở danh sách/Bảng đóng panel; Esc của dialog/popover đã được xử lý (defaultPrevented).
+            if (e.key === 'Escape' && !e.defaultPrevented && id) {
+              e.preventDefault();
+              closePanel();
             }
-            options={STATUSES.map((s) => ({ value: s, label: t(`status.${s}` as TKey) }))}
-          />
-          <FilterSelect
-            label={t('tasks.filter.priority')}
-            value={filter.priority?.[0] ?? ''}
-            onChange={(v) =>
-              patchFilter({ priority: v ? PRIORITIES.filter((p) => p === v) : undefined })
-            }
-            options={PRIORITIES.map((p) => ({ value: p, label: t(`priority.${p}` as TKey) }))}
-          />
-          <FilterSelect
-            label={t('tasks.filter.tag')}
-            value={filter.tagId ?? ''}
-            onChange={(v) => patchFilter({ tagId: v })}
-            options={tags.map((x) => ({ value: x.id, label: x.name }))}
-          />
-          {!projectId && (
-            <FilterSelect
-              label={t('tasks.filter.area')}
-              value={filter.areaId ?? ''}
-              onChange={(v) => patchFilter({ areaId: v })}
-              options={areas.map((a) => ({ value: a.id, label: a.name }))}
-            />
-          )}
-          <div className="flex items-center gap-1.5">
-            <Label htmlFor="f-sort" className="text-muted">
-              {t('tasks.filter.sort')}
-            </Label>
-            <Select
-              value={filter.sort ?? 'Manual'}
-              onValueChange={(v) =>
-                patchFilter({ sort: v === 'Manual' ? undefined : (v as TaskFilter['sort']) })
-              }
-            >
-              <SelectTrigger id="f-sort" className="h-8 min-w-28">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SORTS.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {t(`tasks.sort.${s}` as TKey)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex items-center gap-2">
-            <Switch
-              id="f-archived"
-              checked={!!filter.archived}
-              onCheckedChange={(v) => patchFilter({ archived: v ? true : undefined })}
-            />
-            <Label htmlFor="f-archived">{t('tasks.showArchived')}</Label>
-          </div>
+          }}
+        >
+          {body}
         </div>
-
-        <div className="flex min-h-0 flex-1 flex-col">{body}</div>
       </div>
-      {id && <TaskDetailPanel key={id} id={id} onClose={close} />}
+      {id && <TaskDetailPanel key={id} id={id} onClose={closePanel} />}
     </div>
   );
 }

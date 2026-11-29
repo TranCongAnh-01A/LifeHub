@@ -70,7 +70,7 @@ function TaskRow({
         >
           {done && <Check className="size-3.5" aria-hidden />}
         </button>
-        <span className={cn('min-w-0 flex-1 truncate', done && 'text-muted line-through')}>
+        <span className={cn('min-w-24 flex-1 truncate', done && 'text-muted line-through')}>
           {task.title}
         </span>
         {task.recurrence && <RecurringIcon />}
@@ -88,10 +88,10 @@ function TaskRow({
         )}
         {project && (
           <span
-            className="inline-flex max-w-36 shrink-0 items-center gap-1 text-xs text-muted"
+            className="inline-flex max-w-40 min-w-0 shrink items-center gap-1 text-xs text-muted"
             title={project.name}
           >
-            <ProjectIcon icon={project.icon} color={project.color} className="size-3" />
+            <ProjectIcon icon={project.icon} color={project.color} className="size-3 shrink-0" />
             <span className="truncate">{project.name}</span>
           </span>
         )}
@@ -129,7 +129,7 @@ type Props = {
   hideProject?: boolean;
 };
 
-/** Danh sách ảo hoá. ↑/↓ chọn dòng, Enter mở panel, Space đổi Done, Delete xoá (hoàn tác 5 giây). */
+/** Danh sách ảo hoá. ↑/↓ chọn dòng, Enter mở panel, Space đổi Done, Delete xoá (hoàn tác 8 giây). */
 export function TaskList({ tasks, tags, ctx, openId, onOpen, projectsById, hideProject }: Props) {
   const t = useT();
   const parentRef = useRef<HTMLDivElement>(null);

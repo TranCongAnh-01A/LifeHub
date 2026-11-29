@@ -1,12 +1,13 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BellOff, Check, Flag, Link2, Plus, Sun } from 'lucide-react';
+import { BellOff, CalendarArrowDown, Check, Flag, Link2, Sun } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Card, CardTitle } from '@/components/ui/card';
 import { EmptyState, ErrorState } from '@/components/ui/empty-state';
 import { LoadingBlock } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useUiStore } from '@/app/ui-store';
 import { useT } from '@/lib/i18n';
 import { errorMessage, taskUpdate } from '@/lib/ipc/commands';
@@ -17,10 +18,9 @@ import { ProjectIcon } from '@/modules/projects/icons';
 import { ProgressBar } from '@/modules/projects/ProgressBar';
 import { NoteListItems } from '@/modules/notes/NoteListItems';
 import { useProjects } from '@/modules/projects/hooks';
-import { useMissedReminders } from '@/modules/reminders/hooks';
-import { CreateTaskDialog } from '@/modules/tasks/CreateTaskDialog';
+import { useDismissReminder, useMissedReminders } from '@/modules/reminders/hooks';
 import { dueInfo, type DateCtx } from '@/modules/tasks/dates';
-import { invalidateTaskData, useCreateTask, useDateCtx, useSetStatus } from '@/modules/tasks/hooks';
+import { invalidateTaskData, useDateCtx, useSetStatus } from '@/modules/tasks/hooks';
 import { TaskDetailPanel } from '@/modules/tasks/TaskDetailPanel';
 import { todayHeading, useMidnightRefresh, useReportAppReady, useToday } from './hooks';
 
@@ -136,7 +136,7 @@ function TaskRow({
   return (
     <li
       className={cn(
-        'flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md px-1 py-1.5',
+        'flex items-center gap-2 rounded-md px-1 py-1.5',
         activeId === task.id && 'bg-border/50',
       )}
     >
@@ -154,13 +154,16 @@ function TaskRow({
       <button
         type="button"
         onClick={() => onOpen(task.id)}
-        className="min-w-[7rem] flex-1 truncate rounded text-left hover:underline"
+        className="min-w-0 flex-1 truncate rounded text-left hover:underline"
       >
         {task.title}
       </button>
       {project && (
-        <span className="hidden max-w-32 shrink-0 items-center gap-1 text-xs text-muted sm:inline-flex">
-          <ProjectIcon icon={project.icon} color={project.color} className="size-3" />
+        <span
+          title={project.name}
+          className="hidden max-w-40 min-w-0 shrink items-center gap-1 text-xs text-muted sm:inline-flex"
+        >
+          <ProjectIcon icon={project.icon} color={project.color} className="size-3 shrink-0" />
           <span className="truncate">{project.name}</span>
         </span>
       )}
@@ -175,14 +178,20 @@ function TaskRow({
         </span>
       )}
       {moveToToday && (
-        <Button
-          variant="secondary"
-          size="sm"
-          aria-label={t('today.moveTodayAria', { title: task.title })}
-          onClick={() => moveToToday(task)}
-        >
-          {t('today.moveToday')}
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0"
+              aria-label={t('today.moveTodayAria', { title: task.title })}
+              onClick={() => moveToToday(task)}
+            >
+              <CalendarArrowDown />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{t('today.moveToday')}</TooltipContent>
+        </Tooltip>
       )}
     </li>
   );
@@ -317,13 +326,11 @@ export function TodayPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const { data, isLoading, error, refetch } = useToday();
-  const [addOpen, setAddOpen] = useState(false);
-  const create = useCreateTask(() => setAddOpen(false));
   useMidnightRefresh(ctx.timezone);
   useReportAppReady(!!data);
   const { data: missed } = useMissedReminders();
-  const missedDeferred = useUiStore((s) => s.missedDeferred);
-  const setMissedDeferred = useUiStore((s) => s.setMissedDeferred);
+  const setMissedOpen = useUiStore((s) => s.setMissedOpen);
+  const dismissMissed = useDismissReminder();
 
   let body;
   if (isLoading) body = <LoadingBlock label={t('common.loading')} rows={6} />;
@@ -356,7 +363,7 @@ export function TodayPage() {
     );
 
   return (
-    <div className="flex h-full min-w-0">
+    <div className="relative flex h-full min-w-0">
       <div className="flex min-w-0 flex-1 flex-col gap-4 overflow-auto p-6">
         <div className="flex items-center justify-between gap-3">
           <h1 className="text-xl font-semibold">
@@ -364,36 +371,30 @@ export function TodayPage() {
               ? t('today.title', { date: todayHeading(data.date, ctx.language, ctx.dateFormat) })
               : t('nav.today')}
           </h1>
-          <Button size="sm" onClick={() => setAddOpen(true)}>
-            <Plus />
-            {t('today.add')}
-          </Button>
         </div>
-        {missedDeferred && missed && missed.length > 0 && (
+        {missed && missed.length > 0 && (
           <div
             role="status"
             className="flex items-center gap-2 rounded-md border border-warning px-3 py-2"
           >
             <BellOff className="size-4 shrink-0 text-warning" aria-hidden />
             <span className="flex-1">{t('missed.banner', { n: missed.length })}</span>
-            <Button variant="secondary" size="sm" onClick={() => setMissedDeferred(false)}>
+            <Button variant="secondary" size="sm" onClick={() => setMissedOpen(true)}>
               {t('missed.view')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={dismissMissed.isPending}
+              onClick={() => dismissMissed.mutate('all')}
+            >
+              {t('missed.dismissAll')}
             </Button>
           </div>
         )}
         {body}
       </div>
       {id && <TaskDetailPanel key={id} id={id} onClose={() => void navigate('/today')} />}
-      <CreateTaskDialog
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        title={t('today.addTitle')}
-        submitLabel={t('create.submit')}
-        defaultDueDate={data?.date}
-        pending={create.isPending}
-        error={create.error}
-        onSubmit={(input) => create.mutate(input)}
-      />
     </div>
   );
 }
