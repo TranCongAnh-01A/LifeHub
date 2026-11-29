@@ -128,3 +128,28 @@ pub fn inbox_convert_to_task(
     emit_entity_changed(&app, "task", vec![created.id.clone()]);
     Ok(created)
 }
+
+/// Hoàn tác `inbox_convert_to_task`: Task vào Thùng rác, mục Inbox về `Open`.
+#[tauri::command]
+pub fn inbox_undo_convert_to_task(
+    app: AppHandle,
+    db: State<'_, Db>,
+    inbox_id: String,
+    task_id: String,
+) -> AppResult<InboxItem> {
+    let item = {
+        let mut conn = db.lock()?;
+        let tx = conn.transaction()?;
+        let item = application::undo_convert_to_task(
+            &SqliteInboxRepository::new(&tx, &SystemClock),
+            &SqliteTaskRepository::new(&tx, &SystemClock),
+            &inbox_id,
+            &task_id,
+        )?;
+        tx.commit()?;
+        item
+    };
+    emit_entity_changed(&app, "inbox", vec![inbox_id]);
+    emit_entity_changed(&app, "task", vec![task_id]);
+    Ok(item)
+}

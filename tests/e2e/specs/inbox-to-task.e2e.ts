@@ -22,7 +22,9 @@ describe('Inbox → Task', () => {
     await navLink('Inbox').click();
     const item = row(TEXT);
     await item.waitForDisplayed();
-    await item.$('.//button[normalize-space(.)="Chuyển thành Task"]').click();
+    // Nút chính "Thành Task" chuyển ngay (UX-03); muốn đặt hạn thì vào menu "…" → "Tuỳ chỉnh…".
+    await item.$('.//button[@aria-label="Thao tác với mục Inbox"]').click();
+    await $('//*[@role="menuitem"][normalize-space(.)="Tuỳ chỉnh rồi chuyển thành Task…"]').click();
 
     await $('#create-title').waitForDisplayed();
     expect(await $('#create-title').getValue()).toBe(TEXT);

@@ -113,6 +113,24 @@ impl InboxRepository for SqliteInboxRepository<'_> {
         self.record(id, ChangeOp::Update)
     }
 
+    fn reopen(&self, id: &str) -> AppResult<()> {
+        let now = self.clock.now_iso();
+        self.conn.execute(
+            "UPDATE inbox_items SET status = 'Open', converted_task_id = NULL,
+                converted_note_id = NULL, processed_at = NULL,
+                version = version + 1, updated_at = ?2
+             WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now],
+        )?;
+        let content: String =
+            self.conn
+                .query_row("SELECT content FROM inbox_items WHERE id = ?1", [id], |r| {
+                    r.get(0)
+                })?;
+        search::index(self.conn, SearchKind::Inbox, id, &content, "")?;
+        self.record(id, ChangeOp::Update)
+    }
+
     fn list(&self, status: Option<InboxStatus>) -> AppResult<Vec<InboxItem>> {
         let sql = format!(
             "SELECT {COLUMNS} FROM inbox_items

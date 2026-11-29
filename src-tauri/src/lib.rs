@@ -159,6 +159,7 @@ pub fn run() {
             modules::inbox::commands::inbox_delete,
             modules::inbox::commands::inbox_convert_to_task,
             modules::inbox::commands::inbox_convert_to_note,
+            modules::inbox::commands::inbox_undo_convert_to_task,
             modules::notes::commands::note_list,
             modules::notes::commands::note_get,
             modules::notes::commands::note_create,
