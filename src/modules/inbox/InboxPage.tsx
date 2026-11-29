@@ -28,6 +28,7 @@ import {
   inboxConvertToTask,
   inboxDelete,
   inboxList,
+  inboxUndoConvertToTask,
   inboxUpdate,
   trashRestore,
 } from '@/lib/ipc/commands';
@@ -58,15 +59,22 @@ function Linkified({ text }: { text: string }) {
   );
 }
 
+/** Tiêu đề Task từ mục Inbox: dòng đầu, cắt theo giới hạn 500 ký tự của tiêu đề. */
+export function quickTitle(content: string): string {
+  return (content.split('\n')[0] ?? '').trim().slice(0, 500);
+}
+
 function InboxRow({
   item,
   highlighted,
   onConvert,
+  onConvertQuick,
   onConvertNote,
 }: {
   item: InboxItem;
   highlighted: boolean;
   onConvert: (item: InboxItem) => void;
+  onConvertQuick: (item: InboxItem) => void;
   onConvertNote: (item: InboxItem) => void;
 }) {
   const t = useT();
@@ -118,7 +126,7 @@ function InboxRow({
 
   const menuItems = (Item: typeof DropdownMenuItem | typeof ContextMenuItem) => (
     <>
-      {!processed && <Item onSelect={() => onConvert(item)}>{t('inbox.convert')}</Item>}
+      {!processed && <Item onSelect={() => onConvert(item)}>{t('inbox.convertCustom')}</Item>}
       {!processed && <Item onSelect={() => onConvertNote(item)}>{t('inbox.convertNote')}</Item>}
       {!processed && <Item onSelect={startEdit}>{t('inbox.edit')}</Item>}
       {link && <Item onSelect={copyLink}>{t('inbox.copyLink')}</Item>}
@@ -203,7 +211,7 @@ function InboxRow({
             </Button>
           ) : (
             !editing && (
-              <Button variant="secondary" size="sm" onClick={() => onConvert(item)}>
+              <Button variant="secondary" size="sm" onClick={() => onConvertQuick(item)}>
                 {t('inbox.convert')}
               </Button>
             )
@@ -253,14 +261,27 @@ export function InboxPage() {
 
   const convert = useMutation({
     mutationFn: (v: { id: string; input: TaskCreate }) => inboxConvertToTask(v.id, v.input),
-    onSuccess: () => {
+    onSuccess: (task, v) => {
       setConvertItem(null);
-      toast.success(t('tasks.createdToast'));
+      toast.success(t('inbox.convertedToast'), {
+        duration: 8000,
+        action: {
+          label: t('tasks.undo'),
+          onClick: () => void undoConvert(v.id, task.id),
+        },
+        cancel: {
+          label: t('inbox.openConverted'),
+          onClick: () => void navigate(`/tasks/${task.id}`),
+        },
+      });
     },
     onError: (e) => {
       if (errorCode(e) === 'CONFLICT') {
         toast.error(t('inbox.alreadyProcessed'));
         setConvertItem(null);
+      } else {
+        // UX-05: lỗi khác không được im lặng; hộp thoại (nếu đang mở) giữ nguyên nội dung.
+        toast.error(t('common.error'), { description: errorMessage(e) });
       }
     },
     onSettled: () => {
@@ -268,6 +289,25 @@ export function InboxPage() {
       void qc.invalidateQueries({ queryKey: ['tasks'] });
     },
   });
+
+  /** Hoàn tác chuyển Task (UX-04): Task vào Thùng rác, mục Inbox về "Đang mở". */
+  async function undoConvert(inboxId: string, taskId: string) {
+    try {
+      await inboxUndoConvertToTask(inboxId, taskId);
+      toast(t('inbox.undoneToast'));
+    } catch (e) {
+      if (errorCode(e) === 'CONFLICT') toast.error(t('inbox.alreadyProcessed'));
+      else toast.error(t('common.error'), { description: errorMessage(e) });
+    } finally {
+      void qc.invalidateQueries({ queryKey: ['inbox'] });
+      void qc.invalidateQueries({ queryKey: ['tasks'] });
+      void qc.invalidateQueries({ queryKey: ['trash'] });
+    }
+  }
+
+  /** UX-03: chuyển ngay, chỉ có tiêu đề = dòng đầu của nội dung. */
+  const convertQuick = (item: InboxItem) =>
+    convert.mutate({ id: item.id, input: { title: quickTitle(item.content) } });
 
   function submit(e: FormEvent) {
     e.preventDefault();
@@ -312,6 +352,7 @@ export function InboxPage() {
             item={item}
             highlighted={item.id === highlightId}
             onConvert={setConvertItem}
+            onConvertQuick={convertQuick}
             onConvertNote={(i) => convertNote.mutate(i.id)}
           />
         ))}
@@ -351,7 +392,7 @@ export function InboxPage() {
       <CreateTaskDialog
         open={!!convertItem}
         onOpenChange={(o) => !o && setConvertItem(null)}
-        initialTitle={(convertItem?.content.split('\n')[0] ?? '').slice(0, 500)}
+        initialTitle={quickTitle(convertItem?.content ?? '')}
         title={t('create.fromInbox')}
         description={t('create.fromInboxDesc')}
         submitLabel={t('create.submit')}

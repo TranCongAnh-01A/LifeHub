@@ -204,6 +204,24 @@ export function mockInboxConvertToTask(id: string, input: TaskCreate): Promise<T
   });
 }
 
+export function mockInboxUndoConvertToTask(inboxId: string, taskId: string): Promise<InboxItem> {
+  return delay(() => {
+    const rec = liveInbox(inboxId);
+    if (rec.status !== 'Processed' || rec.convertedTaskId !== taskId)
+      fail('CONFLICT', 'Mục Inbox này không còn ở trạng thái đã chuyển thành Task đó');
+    const stamp = nowIso();
+    liveTask(taskId).deletedAt = stamp;
+    cascadeDeleteTask(taskId, stamp);
+    rec.status = 'Open';
+    delete rec.convertedTaskId;
+    delete rec.convertedNoteId;
+    delete rec.processedAt;
+    emit('inbox', [inboxId]);
+    emit('task', [taskId]);
+    return pubInbox(rec);
+  });
+}
+
 export function mockInboxConvertToNote(id: string, input: NoteCreate): Promise<Note> {
   return delay(() => {
     const rec = liveInbox(id);

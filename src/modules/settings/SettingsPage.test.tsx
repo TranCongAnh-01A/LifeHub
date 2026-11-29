@@ -56,7 +56,7 @@ describe('SettingsPage', () => {
     const tabs = await screen.findAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual([
       'Chung',
-      'Phím tắt & hệ thống',
+      'Hệ thống',
       'Thông báo',
       'Lĩnh vực',
       'Dữ liệu',
@@ -90,7 +90,8 @@ describe('SettingsPage', () => {
     await userEvent.keyboard('{Alt>}k{/Alt}');
     expect(await screen.findByText(/đã bị ứng dụng khác chiếm/)).toBeInTheDocument();
     expect(commands.shortcutRegister).toHaveBeenCalledWith('Alt+K');
-    expect(screen.getByText('Ctrl+Shift+Space')).toBeInTheDocument();
+    // Phím cũ vẫn hiện ở ô ghi phím (và ở bảng phím tắt chỉ đọc).
+    expect(screen.getAllByText('Ctrl+Shift+Space').length).toBeGreaterThanOrEqual(1);
   });
 
   it('đổi cài đặt: cập nhật lạc quan và rollback khi lỗi', async () => {

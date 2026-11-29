@@ -195,3 +195,104 @@ fn rollback_after_task_created_undoes_everything() {
     .unwrap();
     assert_eq!(open.len(), 1);
 }
+
+// ---------- UX-04: hoàn tác chuyển Inbox → Task ----------
+
+#[test]
+fn undo_convert_deletes_task_and_reopens_item() {
+    let mut conn = db::open_in_memory().unwrap();
+    let c = clock();
+    let item = new_item(&SqliteInboxRepository::new(&conn, &c), "Viết báo cáo");
+    let tx = conn.transaction().unwrap();
+    let task = convert_to_task(
+        &SqliteInboxRepository::new(&tx, &c),
+        &SqliteTaskRepository::new(&tx, &c),
+        &ctx(),
+        &item.id,
+        &input("Viết báo cáo"),
+    )
+    .unwrap();
+    tx.commit().unwrap();
+
+    let tx = conn.transaction().unwrap();
+    let back = undo_convert_to_task(
+        &SqliteInboxRepository::new(&tx, &c),
+        &SqliteTaskRepository::new(&tx, &c),
+        &item.id,
+        &task.id,
+    )
+    .unwrap();
+    tx.commit().unwrap();
+
+    assert_eq!(back.status, InboxStatus::Open);
+    assert!(back.converted_task_id.is_none());
+    assert!(back.processed_at.is_none());
+    let repo = SqliteInboxRepository::new(&conn, &c);
+    assert_eq!(list(&repo, Some(InboxStatus::Open)).unwrap().len(), 1);
+    assert!(list(&repo, Some(InboxStatus::Processed))
+        .unwrap()
+        .is_empty());
+    // Task nằm trong Thùng rác, không còn trong danh sách / tìm kiếm.
+    assert_eq!(tasks_count(&conn), 0);
+    let in_trash: i64 = conn
+        .query_row(
+            "SELECT count(*) FROM tasks WHERE id = ?1 AND deleted_at IS NOT NULL",
+            [&task.id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(in_trash, 1);
+    // Mục Inbox được index lại; có thể chuyển lại được.
+    let hits = search_app::search(&conn, "bao cao", None, None).unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].id, item.id);
+}
+
+#[test]
+fn undo_convert_twice_is_conflict() {
+    let mut conn = db::open_in_memory().unwrap();
+    let c = clock();
+    let item = new_item(&SqliteInboxRepository::new(&conn, &c), "Một việc");
+    let tx = conn.transaction().unwrap();
+    let inbox = SqliteInboxRepository::new(&tx, &c);
+    let tasks = SqliteTaskRepository::new(&tx, &c);
+    let task = convert_to_task(&inbox, &tasks, &ctx(), &item.id, &input("Việc")).unwrap();
+    undo_convert_to_task(&inbox, &tasks, &item.id, &task.id).unwrap();
+    let again = undo_convert_to_task(&inbox, &tasks, &item.id, &task.id);
+    assert_eq!(again.unwrap_err().code, ErrorCode::Conflict);
+}
+
+#[test]
+fn undo_convert_with_wrong_task_id_is_conflict_and_changes_nothing() {
+    let mut conn = db::open_in_memory().unwrap();
+    let c = clock();
+    let item = new_item(&SqliteInboxRepository::new(&conn, &c), "Một việc");
+    let tx = conn.transaction().unwrap();
+    let inbox = SqliteInboxRepository::new(&tx, &c);
+    let tasks = SqliteTaskRepository::new(&tx, &c);
+    let task = convert_to_task(&inbox, &tasks, &ctx(), &item.id, &input("Việc")).unwrap();
+    let other =
+        crate::modules::tasks::application::create(&tasks, &ctx(), &input("Việc khác")).unwrap();
+    let err = undo_convert_to_task(&inbox, &tasks, &item.id, &other.id).unwrap_err();
+    assert_eq!(err.code, ErrorCode::Conflict);
+    tx.commit().unwrap();
+    // Cả hai Task còn nguyên, mục Inbox vẫn Processed → đúng Task cũ.
+    assert_eq!(tasks_count(&conn), 2);
+    let got = list(
+        &SqliteInboxRepository::new(&conn, &c),
+        Some(InboxStatus::Processed),
+    )
+    .unwrap();
+    assert_eq!(got[0].converted_task_id.as_deref(), Some(task.id.as_str()));
+}
+
+#[test]
+fn undo_convert_on_open_item_is_conflict() {
+    let conn = db::open_in_memory().unwrap();
+    let c = clock();
+    let inbox = SqliteInboxRepository::new(&conn, &c);
+    let tasks = SqliteTaskRepository::new(&conn, &c);
+    let item = new_item(&inbox, "Chưa chuyển");
+    let err = undo_convert_to_task(&inbox, &tasks, &item.id, "task-nao-do").unwrap_err();
+    assert_eq!(err.code, ErrorCode::Conflict);
+}

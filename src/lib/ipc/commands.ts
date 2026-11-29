@@ -483,6 +483,12 @@ export function noteSetTags(noteId: string, tagIds: string[]): Promise<Note> {
   return invoke<Note>('note_set_tags', { noteId, tagIds });
 }
 
+/** Hoàn tác `inboxConvertToTask`: Task vào Thùng rác, mục Inbox về `Open` (UX-04). */
+export function inboxUndoConvertToTask(inboxId: string, taskId: string): Promise<InboxItem> {
+  if (isMock) return mock.mockInboxUndoConvertToTask(inboxId, taskId);
+  return invoke<InboxItem>('inbox_undo_convert_to_task', { inboxId, taskId });
+}
+
 export function inboxConvertToNote(id: string, note: NoteCreate): Promise<Note> {
   if (isMock) return mock.mockInboxConvertToNote(id, note);
   return invoke<Note>('inbox_convert_to_note', { id, note });

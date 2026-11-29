@@ -7,6 +7,7 @@ use crate::clock::SystemClock;
 use crate::db::Db;
 use crate::modules::dashboard::application as dashboard;
 use crate::modules::settings::commands::SettingsState;
+use crate::modules::settings::domain::Language;
 use crate::modules::tasks::timectx::TimeCtx;
 use crate::reminders::scheduler::SchedulerHandle;
 
@@ -37,6 +38,42 @@ fn today_tasks(app: &AppHandle) -> Vec<(String, String)> {
         .unwrap_or_default()
 }
 
+/// Chuỗi cố định của menu khay theo ngôn ngữ trong Settings (UX-18).
+struct Labels {
+    open: &'static str,
+    capture: &'static str,
+    today: &'static str,
+    today_empty: &'static str,
+    pause: &'static str,
+    quit: &'static str,
+}
+
+fn labels(lang: Language) -> Labels {
+    match lang {
+        Language::Vi => Labels {
+            open: "Mở LifeHub",
+            capture: "Ghi nhanh",
+            today: "Việc hôm nay",
+            today_empty: "Không có việc nào",
+            pause: "Tạm dừng thông báo",
+            quit: "Thoát",
+        },
+        Language::En => Labels {
+            open: "Open LifeHub",
+            capture: "Quick capture",
+            today: "Today's tasks",
+            today_empty: "No tasks today",
+            pause: "Pause notifications",
+            quit: "Quit",
+        },
+    }
+}
+
+fn current_language(app: &AppHandle) -> Language {
+    app.try_state::<SettingsState>()
+        .map_or(Language::Vi, |s| s.get().language)
+}
+
 fn shorten(title: &str) -> String {
     let t: String = title.chars().take(50).collect();
     if title.chars().count() > 50 {
@@ -47,16 +84,17 @@ fn shorten(title: &str) -> String {
 }
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let open = MenuItem::with_id(app, "open", "Mở LifeHub", true, None::<&str>)?;
-    let capture = MenuItem::with_id(app, "capture", "Ghi nhanh", true, None::<&str>)?;
+    let l = labels(current_language(app));
+    let open = MenuItem::with_id(app, "open", l.open, true, None::<&str>)?;
+    let capture = MenuItem::with_id(app, "capture", l.capture, true, None::<&str>)?;
 
-    let today = Submenu::with_id(app, "today", "Việc hôm nay", true)?;
+    let today = Submenu::with_id(app, "today", l.today, true)?;
     let tasks = today_tasks(app);
     if tasks.is_empty() {
         today.append(&MenuItem::with_id(
             app,
             "today-empty",
-            "Không có việc nào",
+            l.today_empty,
             false,
             None::<&str>,
         )?)?;
@@ -74,15 +112,8 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let paused = app
         .try_state::<SchedulerHandle>()
         .is_some_and(|h| h.is_paused());
-    let pause = CheckMenuItem::with_id(
-        app,
-        "pause",
-        "Tạm dừng thông báo",
-        true,
-        paused,
-        None::<&str>,
-    )?;
-    let quit = MenuItem::with_id(app, "quit", "Thoát", true, None::<&str>)?;
+    let pause = CheckMenuItem::with_id(app, "pause", l.pause, true, paused, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", l.quit, true, None::<&str>)?;
     Menu::with_items(
         app,
         &[
@@ -159,4 +190,16 @@ pub fn init(app: &App) -> tauri::Result<()> {
         }
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn labels_follow_language() {
+        assert_eq!(labels(Language::Vi).quit, "Thoát");
+        assert_eq!(labels(Language::En).quit, "Quit");
+        assert_ne!(labels(Language::Vi).open, labels(Language::En).open);
+    }
 }

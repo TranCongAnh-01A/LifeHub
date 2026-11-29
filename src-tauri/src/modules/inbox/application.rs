@@ -22,6 +22,8 @@ pub trait InboxRepository {
     fn mark_processed(&self, id: &str, task_id: &str) -> AppResult<()>;
     /// Như `mark_processed` nhưng đặt `converted_note_id`.
     fn mark_processed_note(&self, id: &str, note_id: &str) -> AppResult<()>;
+    /// Đưa mục `Processed` về `Open`: xoá liên kết Task/Note và `processed_at`, index lại.
+    fn reopen(&self, id: &str) -> AppResult<()>;
 }
 
 fn require(repo: &dyn InboxRepository, id: &str) -> AppResult<InboxItem> {
@@ -64,6 +66,27 @@ pub fn convert_to_task(
     let task = tasks::create(task_repo, ctx, input)?;
     inbox.mark_processed(id, &task.id)?;
     Ok(task)
+}
+
+/// Hoàn tác `convert_to_task` (gọi trong một transaction): xoá mềm Task (vào Thùng rác như
+/// xoá thường) và đưa mục Inbox về `Open`. `CONFLICT` nếu mục không ở `Processed` hoặc không
+/// được chuyển sang đúng Task `task_id`.
+pub fn undo_convert_to_task(
+    inbox: &dyn InboxRepository,
+    task_repo: &dyn TaskRepository,
+    id: &str,
+    task_id: &str,
+) -> AppResult<InboxItem> {
+    let item = require(inbox, id)?;
+    if item.status != InboxStatus::Processed || item.converted_task_id.as_deref() != Some(task_id) {
+        return Err(AppError::new(
+            ErrorCode::Conflict,
+            "Mục Inbox này không còn ở trạng thái đã chuyển thành Task đó",
+        ));
+    }
+    tasks::delete(task_repo, task_id)?;
+    inbox.reopen(id)?;
+    require(inbox, id)
 }
 
 /// Biến mục Inbox thành Note (gọi trong một transaction). Đổi lần hai thì `CONFLICT`.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { Command } from 'cmdk';
 import {
   CalendarCheck,
@@ -14,18 +15,21 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { Kbd } from '@/components/ui/kbd';
 import { foldText } from '@/lib/format/text';
 import { useT, type TKey } from '@/lib/i18n';
-import { search } from '@/lib/ipc/commands';
+import { errorMessage, search } from '@/lib/ipc/commands';
+import { useCreateInbox } from '@/modules/inbox/hooks';
 import { useCreateNoteAndOpen } from '@/modules/notes/hooks';
 import { useProjects } from '@/modules/projects/hooks';
+import { useCreateTask } from '@/modules/tasks/hooks';
 import { ProjectIcon } from '@/modules/projects/icons';
 import { useUiStore } from '../ui-store';
 
 const itemCls =
   'flex cursor-default items-center gap-2 rounded px-2 py-2 text-sm text-text data-[selected=true]:bg-border/70 [&_svg]:size-4 [&_svg]:text-muted';
 
-type Cmd = { id: string; label: TKey; icon: LucideIcon; run: () => void };
+type Cmd = { id: string; label: TKey; icon: LucideIcon; run: () => void; keys?: string };
 
 function useDebounced<T>(value: T, ms: number): T {
   const [v, setV] = useState(value);
@@ -46,7 +50,9 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const { data: projects = [] } = useProjects(false);
   const [query, setQuery] = useState('');
   const debounced = useDebounced(query.trim(), 150);
-  const { data: hits = [] } = useQuery({
+  const createInbox = useCreateInbox();
+  const createTask = useCreateTask((task) => void navigate(`/tasks/${task.id}`));
+  const { data: hits = [], isFetching } = useQuery({
     queryKey: ['search', debounced, ['Task', 'Project', 'Inbox', 'Note']],
     queryFn: () => search(debounced, ['Task', 'Project', 'Inbox', 'Note'], 20),
     enabled: debounced.length > 0,
@@ -54,16 +60,28 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
 
   const go = (to: string) => () => void navigate(to);
   const goto: Cmd[] = [
-    { id: 'today', label: 'nav.today', icon: CalendarCheck, run: go('/today') },
-    { id: 'inbox', label: 'nav.inbox', icon: Inbox, run: go('/inbox') },
-    { id: 'tasks', label: 'nav.tasks', icon: CheckSquare, run: go('/tasks') },
-    { id: 'calendar', label: 'nav.calendar', icon: CalendarDays, run: go('/calendar') },
-    { id: 'notes', label: 'nav.notes', icon: NotebookText, run: go('/notes') },
+    { id: 'today', label: 'nav.today', icon: CalendarCheck, run: go('/today'), keys: 'Ctrl+1' },
+    { id: 'inbox', label: 'nav.inbox', icon: Inbox, run: go('/inbox'), keys: 'Ctrl+2' },
+    { id: 'tasks', label: 'nav.tasks', icon: CheckSquare, run: go('/tasks'), keys: 'Ctrl+3' },
+    {
+      id: 'calendar',
+      label: 'nav.calendar',
+      icon: CalendarDays,
+      run: go('/calendar'),
+      keys: 'Ctrl+4',
+    },
+    { id: 'notes', label: 'nav.notes', icon: NotebookText, run: go('/notes'), keys: 'Ctrl+5' },
     { id: 'trash', label: 'nav.trash', icon: Trash2, run: go('/trash') },
-    { id: 'settings', label: 'nav.settings', icon: Settings, run: go('/settings') },
+    { id: 'settings', label: 'nav.settings', icon: Settings, run: go('/settings'), keys: 'Ctrl+,' },
   ];
   const create: Cmd[] = [
-    { id: 'new-task', label: 'palette.newTask', icon: Plus, run: () => setCreateTaskOpen(true) },
+    {
+      id: 'new-task',
+      label: 'palette.newTask',
+      icon: Plus,
+      run: () => setCreateTaskOpen(true),
+      keys: 'Ctrl+N',
+    },
     { id: 'new-note', label: 'palette.newNote', icon: Plus, run: () => createNote() },
     {
       id: 'new-project',
@@ -93,6 +111,18 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const groupCls =
     '[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-muted';
 
+  const text = query.trim();
+  // Không có gì để chọn (và kết quả tìm kiếm đã về): đề xuất tạo mới từ chuỗi đang gõ (UX-14).
+  const noResults =
+    text.length > 0 &&
+    debounced === text &&
+    !isFetching &&
+    hits.length === 0 &&
+    gotoProjects.length === 0 &&
+    visible(goto).length === 0 &&
+    visible(create).length === 0;
+  const onFail = (e: unknown) => toast.error(t('common.error'), { description: errorMessage(e) });
+
   return (
     <Command shouldFilter={false} label={t('palette.title')} loop>
       <Command.Input
@@ -103,9 +133,37 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
         className="h-12 w-full border-b border-border bg-transparent px-4 text-sm text-text outline-none placeholder:text-muted"
       />
       <Command.List className="max-h-80 overflow-auto p-2">
-        <Command.Empty className="px-3 py-6 text-center text-muted">
-          {t('palette.empty')}
-        </Command.Empty>
+        {noResults && (
+          <>
+            <p className="px-3 py-3 text-center text-muted">{t('palette.empty')}</p>
+            <Command.Item
+              value="fallback-inbox"
+              onSelect={() =>
+                createInbox.mutate(text, {
+                  onSuccess: () => {
+                    onClose();
+                    toast.success(t('palette.addedToInbox'));
+                  },
+                  onError: onFail,
+                })
+              }
+              className={itemCls}
+            >
+              <Inbox aria-hidden />
+              <span className="truncate">{t('palette.addToInbox', { text })}</span>
+            </Command.Item>
+            <Command.Item
+              value="fallback-task"
+              onSelect={() =>
+                createTask.mutate({ title: text }, { onSuccess: onClose, onError: onFail })
+              }
+              className={itemCls}
+            >
+              <CheckSquare aria-hidden />
+              <span className="truncate">{t('palette.createTaskFrom', { text })}</span>
+            </Command.Item>
+          </>
+        )}
         {taskHits.length > 0 && (
           <Command.Group
             heading={t('palette.tasks')}
@@ -203,7 +261,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                 className={itemCls}
               >
                 <c.icon aria-hidden />
-                {t(c.label)}
+                <span className="flex-1">{t(c.label)}</span>
+                {c.keys && <Kbd>{c.keys}</Kbd>}
               </Command.Item>
             ))}
           </Command.Group>
@@ -221,7 +280,8 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
                 className={itemCls}
               >
                 <c.icon aria-hidden />
-                {t(c.label)}
+                <span className="flex-1">{t(c.label)}</span>
+                {c.keys && <Kbd>{c.keys}</Kbd>}
               </Command.Item>
             ))}
           </Command.Group>
