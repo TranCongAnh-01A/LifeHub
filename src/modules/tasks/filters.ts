@@ -1,4 +1,11 @@
-import type { DueFilter, Priority, TaskFilter, TaskSort, TaskStatus } from '@/lib/ipc/contract';
+import type {
+  DueFilter,
+  Priority,
+  Task,
+  TaskFilter,
+  TaskSort,
+  TaskStatus,
+} from '@/lib/ipc/contract';
 
 export type TasksView = 'list' | 'board';
 export type TasksQuery = { view: TasksView; filter: TaskFilter };
@@ -48,4 +55,21 @@ export function buildTasksSearch(q: TasksQuery): string {
   if (f.archived) sp.set('archived', '1');
   const s = sp.toString();
   return s ? `?${s}` : '';
+}
+
+/** Sắp xếp "Thủ công": Task đã xong xếp sau mọi Task chưa xong, giữ thứ tự thủ công trong từng nhóm. */
+export function doneLast(tasks: Task[]): Task[] {
+  return [...tasks.filter((x) => x.status !== 'Done'), ...tasks.filter((x) => x.status === 'Done')];
+}
+
+/** Số bộ lọc phụ (ngoài chip nhanh theo hạn) đang khác mặc định. */
+export function countExtraFilters(filter: TaskFilter, withArea: boolean): number {
+  let n = 0;
+  if (filter.status?.length) n++;
+  if (filter.priority?.length) n++;
+  if (filter.tagId) n++;
+  if (withArea && filter.areaId) n++;
+  if (filter.sort && filter.sort !== 'Manual') n++;
+  if (filter.archived) n++;
+  return n;
 }

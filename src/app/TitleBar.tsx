@@ -37,6 +37,7 @@ export function TitleBar() {
         size="sm"
         className="mr-3 h-7"
         data-testid="titlebar-quick-add"
+        title={t('quickAdd.title')}
         onClick={() => setQuickAddOpen(true)}
       >
         <Plus />

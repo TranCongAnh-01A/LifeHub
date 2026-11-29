@@ -150,7 +150,10 @@ export function useMoveTask() {
   });
 }
 
-/** Xoá mềm kèm toast hoàn tác 5 giây (gọi `trash_restore`). */
+/** Thời gian hiện toast "Hoàn tác" của xoá/lưu trữ Task (ms). */
+export const UNDO_TOAST_MS = 8000;
+
+/** Xoá mềm kèm toast hoàn tác 8 giây (gọi `trash_restore`). */
 export function useDeleteTask() {
   const qc = useQueryClient();
   const t = useT();
@@ -159,7 +162,7 @@ export function useDeleteTask() {
     mutationFn: (id: string) => taskDelete(id),
     onSuccess: (_r, id) => {
       toast(t('tasks.deleted'), {
-        duration: 5000,
+        duration: UNDO_TOAST_MS,
         action: {
           label: t('tasks.undo'),
           onClick: () => {
@@ -186,7 +189,18 @@ export function useArchiveTask() {
     mutationFn: (v: { id: string; archive: boolean }) =>
       v.archive ? taskArchive(v.id) : taskUnarchive(v.id),
     onSuccess: (_r, v) => {
-      if (v.archive) toast(t('tasks.archived'));
+      if (v.archive)
+        toast(t('tasks.archived'), {
+          duration: UNDO_TOAST_MS,
+          action: {
+            label: t('tasks.undo'),
+            onClick: () => {
+              void taskUnarchive(v.id)
+                .then(() => invalidateTaskData(qc))
+                .catch(onError);
+            },
+          },
+        });
     },
     onError,
     onSettled: () => invalidateTaskData(qc),

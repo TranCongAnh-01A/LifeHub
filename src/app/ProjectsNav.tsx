@@ -61,7 +61,7 @@ function ProjectItem({
     <NavLink
       to={`/projects/${project.id}`}
       aria-label={collapsed ? project.name : undefined}
-      title={collapsed ? project.name : undefined}
+      title={project.name}
       className={({ isActive }) =>
         cn(
           'flex h-8 min-w-0 items-center gap-3 rounded-md px-2.5 text-text hover:bg-border/60',

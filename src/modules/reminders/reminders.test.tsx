@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { Providers } from '../../app/providers';
@@ -52,7 +52,7 @@ beforeEach(() => {
   vi.mocked(reminderMissedList).mockResolvedValue([]);
   vi.mocked(onNavigate).mockResolvedValue(() => {});
   vi.mocked(onReminderFired).mockResolvedValue(() => {});
-  useUiStore.setState({ missedDeferred: false });
+  useUiStore.setState({ missedOpen: false });
 });
 
 describe('mức nhắc', () => {
@@ -122,8 +122,9 @@ describe('ReminderEditor', () => {
 });
 
 describe('dialog nhắc nhở bị lỡ', () => {
-  const renderDialog = () =>
-    render(
+  const renderDialog = (open = true) => {
+    useUiStore.setState({ missedOpen: open });
+    return render(
       <Providers>
         <MemoryRouter>
           <MissedRemindersDialog />
@@ -131,6 +132,7 @@ describe('dialog nhắc nhở bị lỡ', () => {
         </MemoryRouter>
       </Providers>,
     );
+  };
 
   it('không có mục bị lỡ thì không hiện', async () => {
     renderDialog();
@@ -156,12 +158,23 @@ describe('dialog nhắc nhở bị lỡ', () => {
     await waitFor(() => expect(reminderDismiss).toHaveBeenCalledWith('a'));
   });
 
-  it('Để sau: đóng dialog và ghi nhớ (không tự hiện lại)', async () => {
+  it('có mục bị lỡ nhưng chưa bấm "Xem" thì không tự bật hộp thoại (UX-06)', async () => {
+    vi.mocked(reminderMissedList).mockResolvedValue([missed('a', 'Việc A')]);
+    renderDialog(false);
+    await waitFor(() => expect(reminderMissedList).toHaveBeenCalled());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    act(() => useUiStore.getState().setMissedOpen(true));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('Đóng: đóng hộp thoại, không bỏ qua nhắc nhở nào', async () => {
     vi.mocked(reminderMissedList).mockResolvedValue([missed('a', 'Việc A')]);
     renderDialog();
-    await userEvent.click(await screen.findByRole('button', { name: 'Để sau' }));
+    await screen.findByRole('dialog');
+    await userEvent.click(screen.getAllByRole('button', { name: 'Đóng' })[0]!);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(useUiStore.getState().missedDeferred).toBe(true);
+    expect(useUiStore.getState().missedOpen).toBe(false);
+    expect(reminderDismissAll).not.toHaveBeenCalled();
   });
 
   it('Mở: đi tới Task rồi đóng dialog', async () => {

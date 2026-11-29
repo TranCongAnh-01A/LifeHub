@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { X } from 'lucide-react';
+import { MoreHorizontal, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
 import { ErrorState } from '@/components/ui/empty-state';
+import { Kbd } from '@/components/ui/kbd';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/menus';
 import { Input, Textarea } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -37,7 +44,14 @@ import { dateToStr, strToDate } from './dateInput';
 import { dueDay, type DateCtx } from './dates';
 import { PRIORITIES, STATUSES } from './filters';
 import { useProjects } from '@/modules/projects/hooks';
-import { useAreas, useDateCtx, useSetStatus, useTask } from './hooks';
+import {
+  useAreas,
+  useArchiveTask,
+  useDateCtx,
+  useDeleteTask,
+  useSetStatus,
+  useTask,
+} from './hooks';
 import { TagPicker } from './TagPicker';
 
 const NO_AREA = '__none';
@@ -481,7 +495,46 @@ function EstimateField({
   );
 }
 
-/** Panel chi tiết bên phải; `Esc` đóng. */
+/** Menu "⋯" ở đầu panel: Lưu trữ / Xoá (cùng hành động với menu chuột phải). */
+function PanelMenu({ task, onClose }: { task: Task; onClose: () => void }) {
+  const t = useT();
+  const archive = useArchiveTask();
+  const remove = useDeleteTask();
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label={t('detail.more')} title={t('detail.more')}>
+          <MoreHorizontal />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem
+          onSelect={() => {
+            archive.mutate({ id: task.id, archive: !task.archivedAt });
+            if (!task.archivedAt) onClose();
+          }}
+        >
+          {task.archivedAt ? t('ctx.unarchive') : t('ctx.archive')}
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          title={`${t('ctx.delete')} (Delete)`}
+          onSelect={() => {
+            remove.mutate(task.id);
+            onClose();
+          }}
+        >
+          {t('ctx.delete')}
+          <Kbd>Delete</Kbd>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/**
+ * Panel chi tiết bên phải; `Esc` đóng. Cửa sổ ≥ 1100 px: chia đôi, rộng clamp(320px, 30vw, 416px).
+ * Cửa sổ < 1100 px: drawer đè lên bên phải vùng nội dung (cha phải có `relative`), không có backdrop.
+ */
 export function TaskDetailPanel({ id, onClose }: { id: string; onClose: () => void }) {
   const t = useT();
   const ctx = useDateCtx();
@@ -492,13 +545,16 @@ export function TaskDetailPanel({ id, onClose }: { id: string; onClose: () => vo
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) onClose();
       }}
-      className="flex w-[26rem] shrink-0 flex-col border-l border-border bg-bg"
+      className="z-20 flex w-[min(26rem,100%)] shrink-0 flex-col border-l border-border bg-bg max-[1099px]:absolute max-[1099px]:inset-y-0 max-[1099px]:right-0 max-[1099px]:shadow-xl min-[1100px]:w-[clamp(320px,30vw,416px)]"
     >
       <div className="flex items-center justify-between border-b border-border px-4 py-2">
         <h2 className="font-semibold">{t('detail.title')}</h2>
-        <Button variant="ghost" size="icon" aria-label={t('common.close')} onClick={onClose}>
-          <X />
-        </Button>
+        <div className="flex items-center gap-1">
+          {data && <PanelMenu task={data.task} onClose={onClose} />}
+          <Button variant="ghost" size="icon" aria-label={t('common.close')} onClick={onClose}>
+            <X />
+          </Button>
+        </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-4">
         {isLoading ? (

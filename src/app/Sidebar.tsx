@@ -25,18 +25,27 @@ function NavItem({
   icon,
   label,
   badge,
+  badgeLabel,
   collapsed,
 }: {
   to: string;
   icon: ReactNode;
   label: string;
   badge?: number | undefined;
+  /** Mô tả của số trên huy hiệu (tooltip + tên truy cập). */
+  badgeLabel?: string | undefined;
   collapsed: boolean;
 }) {
   const link = (
     <NavLink
       to={to}
-      aria-label={collapsed && badge ? `${label} (${badge})` : label}
+      aria-label={
+        badge && badgeLabel
+          ? `${label} (${badgeLabel})`
+          : collapsed && badge
+            ? `${label} (${badge})`
+            : label
+      }
       className={({ isActive }) =>
         cn(
           'flex h-9 items-center gap-3 rounded-md px-2.5 text-text hover:bg-border/60',
@@ -55,7 +64,11 @@ function NavItem({
         <>
           <span className="flex-1 truncate">{label}</span>
           {badge ? (
-            <span className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-fg">
+            <span
+              aria-hidden
+              title={badgeLabel}
+              className="rounded-full bg-primary px-1.5 text-xs font-medium text-primary-fg"
+            >
               {badge}
             </span>
           ) : null}
@@ -80,8 +93,7 @@ export function Sidebar() {
   const { data } = useInboxOpen();
   const { data: areas = [] } = useAreas();
   const { data: missed } = useMissedReminders();
-  const deferred = useUiStore((s) => s.missedDeferred);
-  const missedBadge = deferred ? (missed?.length ?? 0) : 0;
+  const missedBadge = missed?.length ?? 0;
   const toggleLabel = collapsed ? t('nav.expand') : t('nav.collapse');
 
   return (
@@ -97,6 +109,7 @@ export function Sidebar() {
           icon={<CalendarCheck />}
           label={t('nav.today')}
           badge={missedBadge || undefined}
+          badgeLabel={missedBadge ? t('missed.badge', { n: missedBadge }) : undefined}
           collapsed={collapsed}
         />
         <NavItem
@@ -126,7 +139,7 @@ export function Sidebar() {
                   <Link
                     to={`/tasks?area=${a.id}`}
                     aria-label={collapsed ? a.name : undefined}
-                    title={collapsed ? a.name : undefined}
+                    title={a.name}
                     className={cn(
                       'flex h-8 items-center gap-3 rounded-md px-2.5 text-text hover:bg-border/60',
                       collapsed && 'justify-center px-0',

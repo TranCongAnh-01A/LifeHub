@@ -16,13 +16,14 @@ import { PRIORITIES, STATUSES } from './filters';
 const PRIORITY_STYLE: Record<Priority, { icon: ReactNode; cls: string }> = {
   Urgent: { icon: <AlertTriangle />, cls: 'text-danger' },
   High: { icon: <ChevronsUp />, cls: 'text-warning' },
-  Medium: { icon: <ArrowUp className="opacity-0" />, cls: 'text-muted' },
+  Medium: { icon: <ArrowUp />, cls: 'text-muted' },
   Low: { icon: <ArrowDown />, cls: 'text-muted' },
 };
 
-/** Huy hiệu ưu tiên: luôn có chữ (và biểu tượng), không chỉ dùng màu. */
+/** Huy hiệu ưu tiên: có chữ (và biểu tượng), không chỉ dùng màu. "Trung bình" là mặc định nên không hiện. */
 export function PriorityBadge({ priority }: { priority: Priority }) {
   const t = useT();
+  if (priority === 'Medium') return null;
   const s = PRIORITY_STYLE[priority];
   return (
     <span
@@ -88,7 +89,9 @@ export function TaskContextMenu({
         <ContextMenuItem onSelect={actions.onArchive}>
           {task.archivedAt ? t('ctx.unarchive') : t('ctx.archive')}
         </ContextMenuItem>
-        <ContextMenuItem onSelect={actions.onDelete}>{t('ctx.delete')}</ContextMenuItem>
+        <ContextMenuItem onSelect={actions.onDelete} title={`${t('ctx.delete')} (Delete)`}>
+          {t('ctx.delete')}
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   );

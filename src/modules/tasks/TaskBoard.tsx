@@ -71,7 +71,12 @@ function Card({
           >
             <GripVertical className="size-4" />
           </button>
-          <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left break-words">
+          <button
+            type="button"
+            data-task-card={task.id}
+            onClick={onOpen}
+            className="min-w-0 flex-1 text-left break-words"
+          >
             {task.title}
           </button>
           {task.recurrence && <RecurringIcon />}

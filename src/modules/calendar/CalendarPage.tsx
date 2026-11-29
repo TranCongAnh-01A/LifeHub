@@ -54,6 +54,12 @@ const LOCALES = [viLocale];
 const TIME_FORMAT = { hour: '2-digit', minute: '2-digit', hour12: false } as const;
 const FIRST_DAY = { Mon: 1, Sun: 0, Sat: 6 } as const;
 const YMD = /^\d{4}-\d{2}-\d{2}$/;
+/** Hàng "Cả ngày" của lịch Tuần/Ngày tự giãn tới tối đa 3 mục mỗi ngày, quá thì "+N" mở popover liệt kê đủ. */
+const VIEW_OPTIONS = { timeGridWeek: { dayMaxEvents: 3 }, timeGridDay: { dayMaxEvents: 3 } };
+/** Dưới ngưỡng này thanh "Chưa xếp lịch" thu gọn mặc định (cùng ngưỡng với panel chi tiết dạng drawer). */
+const NARROW_QUERY = '(max-width: 1099px)';
+const isNarrow = () =>
+  typeof window.matchMedia === 'function' && window.matchMedia(NARROW_QUERY).matches;
 
 /** Hàm có tham chiếu cố định nhưng luôn gọi bản mới nhất: FullCalendar đặt lại khi prop đổi tham chiếu. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -146,7 +152,7 @@ export function CalendarPage() {
 
   const [range, setRange] = useState<Range>();
   const [title, setTitle] = useState('');
-  const [sideCollapsed, setSideCollapsed] = useState(false);
+  const [sideCollapsed, setSideCollapsed] = useState(isNarrow);
   const [createInit, setCreateInit] = useState<{ open: boolean; parts?: EventParts }>({
     open: false,
   });
@@ -353,7 +359,7 @@ export function CalendarPage() {
   );
 
   return (
-    <div className="flex h-full min-w-0">
+    <div className="relative flex h-full min-w-0">
       <UnscheduledList
         tasks={unscheduled}
         loading={tasksLoading}
@@ -404,6 +410,7 @@ export function CalendarPage() {
             allDayText={t('cal.allDay')}
             noEventsText={t('cal.empty')}
             dayMaxEvents
+            views={VIEW_OPTIONS}
             navLinks={false}
             editable
             selectable

@@ -11,7 +11,8 @@ import {
   settingsGet,
   taskSetStatus,
 } from '../../lib/ipc/commands';
-import type { Task, TodayView } from '../../lib/ipc/contract';
+import type { MissedReminder, Task, TodayView } from '../../lib/ipc/contract';
+import { useUiStore } from '../../app/ui-store';
 import { msUntilMidnight, todayHeading, useMidnightRefresh } from './hooks';
 import { TodayPage } from './TodayPage';
 
@@ -92,6 +93,52 @@ describe('Today', () => {
     await waitFor(() => expect(taskSetStatus).toHaveBeenCalledWith('t1', 'Done'));
     await waitFor(() => expect(screen.queryByText('Viết báo cáo')).not.toBeInTheDocument());
     await waitFor(() => expect(vi.mocked(dashboardToday).mock.calls.length).toBeGreaterThan(1));
+  });
+});
+
+describe('Today — nhắc nhở bị lỡ và nút (UX-06/16/23)', () => {
+  const renderToday = () =>
+    render(
+      <Providers>
+        <MemoryRouter>
+          <TodayPage />
+        </MemoryRouter>
+      </Providers>,
+    );
+
+  it('không còn nút "Thêm nhanh" trong tiêu đề trang', async () => {
+    vi.mocked(dashboardToday).mockResolvedValue(view([task('t1', 'Viết báo cáo')]));
+    renderToday();
+    await screen.findByText('Viết báo cáo');
+    expect(screen.queryByRole('button', { name: 'Thêm nhanh' })).not.toBeInTheDocument();
+  });
+
+  it('có nhắc nhở lỡ: banner hiện ngay với "Xem" mở danh sách, không tự bật hộp thoại', async () => {
+    useUiStore.setState({ missedOpen: false });
+    vi.mocked(dashboardToday).mockResolvedValue(view([task('t1', 'Viết báo cáo')]));
+    vi.mocked(reminderMissedList).mockResolvedValue([
+      {
+        reminder: { id: 'r1', taskId: 't1', triggerAt: '2026-11-25T09:00:00.000Z' },
+        title: 'Việc A',
+        dueLabelAt: '2026-11-25T09:00:00.000Z',
+      } as unknown as MissedReminder,
+    ]);
+    renderToday();
+    expect(await screen.findByText('Bạn có 1 nhắc nhở bị lỡ')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Bỏ qua tất cả' })).toBeInTheDocument();
+    expect(useUiStore.getState().missedOpen).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Xem' }));
+    expect(useUiStore.getState().missedOpen).toBe(true);
+  });
+
+  it('Quá hạn: "Dời sang hôm nay" là nút icon có aria-label, không có chữ', async () => {
+    vi.mocked(dashboardToday).mockResolvedValue({
+      ...view([]),
+      overdue: [task('t2', 'Việc trễ')],
+    });
+    renderToday();
+    const btn = await screen.findByRole('button', { name: 'Dời "Việc trễ" sang hôm nay' });
+    expect(btn).not.toHaveTextContent('Dời sang hôm nay');
   });
 });
 

@@ -90,10 +90,18 @@ export function UnscheduledList({
                   <GripVertical className="size-4 shrink-0 text-muted" aria-hidden />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{task.title}</span>
-                    <span className="block text-xs text-muted tabular-nums">
-                      {task.estimatedMinutes ?? DEFAULT_BLOCK_MINUTES} {t('cal.minutesShort')}
-                      {due ? ` · ${due.label}` : ''}
-                    </span>
+                    {(task.estimatedMinutes !== undefined || due) && (
+                      <span className="block text-xs text-muted tabular-nums">
+                        {[
+                          task.estimatedMinutes !== undefined
+                            ? `${task.estimatedMinutes} ${t('cal.minutesShort')}`
+                            : null,
+                          due?.label,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    )}
                   </span>
                   <Button
                     variant="ghost"

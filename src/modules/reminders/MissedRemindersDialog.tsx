@@ -16,19 +16,19 @@ import { useDateCtx } from '@/modules/tasks/hooks';
 import { useDismissReminder, useMissedReminders } from './hooks';
 import { routeFor } from './offsets';
 
-/** Hiện khi app khởi động (và khi có thay đổi nhắc nhở) nếu có nhắc nhở bị lỡ. */
+/** Danh sách nhắc nhở bị lỡ: chỉ mở khi người dùng bấm "Xem" ở banner trên Today. */
 export function MissedRemindersDialog() {
   const t = useT();
   const ctx = useDateCtx();
   const navigate = useNavigate();
   const { data = [] } = useMissedReminders();
-  const deferred = useUiStore((s) => s.missedDeferred);
-  const setDeferred = useUiStore((s) => s.setMissedDeferred);
+  const isOpen = useUiStore((s) => s.missedOpen);
+  const setOpen = useUiStore((s) => s.setMissedOpen);
   const dismiss = useDismissReminder();
-  const open = !deferred && data.length > 0;
+  const open = isOpen && data.length > 0;
 
   const openItem = (m: MissedReminder) => {
-    setDeferred(true);
+    setOpen(false);
     const { taskId, eventId } = m.reminder;
     void navigate(
       routeFor(
@@ -39,7 +39,7 @@ export function MissedRemindersDialog() {
   };
 
   return (
-    <Dialog open={open} onOpenChange={(o) => !o && setDeferred(true)}>
+    <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="max-w-lg">
         <DialogTitle>{t('missed.title', { n: data.length })}</DialogTitle>
         <DialogDescription>{t('missed.desc')}</DialogDescription>
@@ -76,8 +76,8 @@ export function MissedRemindersDialog() {
           ))}
         </ul>
         <DialogFooter>
-          <Button variant="ghost" onClick={() => setDeferred(true)}>
-            {t('missed.later')}
+          <Button variant="ghost" onClick={() => setOpen(false)}>
+            {t('common.close')}
           </Button>
           <Button
             variant="secondary"
