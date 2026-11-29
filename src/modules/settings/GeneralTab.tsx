@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Card } from '@/components/ui/card';
 import { Combobox } from '@/components/ui/combobox';
 import {
@@ -12,6 +12,7 @@ import { useT, type TKey } from '@/lib/i18n';
 import type { AppSettings, DateFormat, Language, Theme, WeekStart } from '@/lib/ipc/contract';
 import { useUpdateSettings } from './hooks';
 import { SettingsRow } from './SettingsRow';
+import { timezoneLabel } from './timezoneLabel';
 
 const THEMES: Theme[] = ['System', 'Dark', 'Light'];
 const LANGUAGES: Language[] = ['vi', 'en'];
@@ -61,6 +62,8 @@ export function GeneralTab({ settings }: { settings: AppSettings }) {
   const t = useT();
   const update = useUpdateSettings(t('settings.saveError'));
   const zones = useMemo(() => timeZones(settings.timezone), [settings.timezone]);
+  const language = settings.language;
+  const formatZone = useCallback((z: string) => timezoneLabel(z, language), [language]);
 
   return (
     <Card className="divide-y divide-border py-1">
@@ -87,6 +90,7 @@ export function GeneralTab({ settings }: { settings: AppSettings }) {
           id="set-timezone"
           value={settings.timezone}
           options={zones}
+          formatOption={formatZone}
           searchPlaceholder={t('general.timezoneSearch')}
           emptyText={t('general.timezoneEmpty')}
           onChange={(timezone) => update.mutate({ timezone })}

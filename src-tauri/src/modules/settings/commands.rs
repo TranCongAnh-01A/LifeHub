@@ -112,6 +112,10 @@ fn apply_update(
     };
 
     state.set(saved.clone());
+    if saved.language != current.language {
+        // Menu khay có chuỗi cố định theo ngôn ngữ: dựng lại (UX-18).
+        crate::system::tray::refresh(app);
+    }
     emit_entity_changed(app, "settings", vec![]);
     Ok(saved)
 }

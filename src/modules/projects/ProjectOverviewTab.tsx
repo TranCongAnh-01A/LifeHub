@@ -3,11 +3,11 @@ import { formatDate } from '@/lib/format/date';
 import { useT, type TKey } from '@/lib/i18n';
 import type { ProjectOverview, TaskStatus } from '@/lib/ipc/contract';
 import { dueInfo } from '@/modules/tasks/dates';
-import { DraftField } from '@/modules/tasks/TaskDetailPanel';
 import { useDateCtx, useTasks } from '@/modules/tasks/hooks';
 import { cn } from '@/lib/utils';
 import { useUpdateProject } from './hooks';
 import { ProgressBar } from './ProgressBar';
+import { ProjectDescriptionField } from './ProjectDescriptionField';
 
 const COUNT_ORDER: { key: keyof ProjectOverview['counts']; status: TaskStatus }[] = [
   { key: 'todo', status: 'Todo' },
@@ -58,12 +58,11 @@ export function ProjectOverviewTab({
       </Card>
 
       <Card className="space-y-3">
-        <DraftField
+        <ProjectDescriptionField
           id="proj-desc"
           label={t('proj.description')}
           value={project.description}
-          multiline
-          onCommit={(description) => update.mutate({ description })}
+          onSave={(description) => update.mutateAsync({ description })}
         />
       </Card>
 

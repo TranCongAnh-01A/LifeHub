@@ -197,7 +197,6 @@ export function DataTab() {
                 {t('data.export')}
               </Button>
             </div>
-            <p className="text-muted">{t('data.version', { version: info.data?.version ?? '' })}</p>
           </div>
         )}
       </Card>

@@ -13,6 +13,8 @@ type Props = {
   searchPlaceholder: string;
   emptyText: string;
   id?: string;
+  /** Nhãn hiển thị của một lựa chọn (mặc định là chính giá trị); ô tìm kiếm khớp cả nhãn lẫn giá trị. */
+  formatOption?: (option: string) => string;
 };
 
 /** Combobox tìm kiếm: nút mở popover chứa ô lọc + listbox, điều khiển hoàn toàn bằng bàn phím. */
@@ -25,7 +27,9 @@ export function Combobox({
   searchPlaceholder,
   emptyText,
   id,
+  formatOption,
 }: Props) {
+  const labelOf = (o: string) => (formatOption ? formatOption(o) : o);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
@@ -33,8 +37,14 @@ export function Combobox({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? options.filter((o) => o.toLowerCase().includes(q)) : options;
-  }, [options, query]);
+    return q
+      ? options.filter(
+          (o) =>
+            o.toLowerCase().includes(q) ||
+            (formatOption ? formatOption(o).toLowerCase().includes(q) : false),
+        )
+      : options;
+  }, [options, query, formatOption]);
 
   function choose(option: string) {
     onChange(option);
@@ -61,7 +71,7 @@ export function Combobox({
         aria-labelledby={labelledBy}
         className="inline-flex h-9 min-w-64 items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 text-sm text-text"
       >
-        <span className="truncate">{value}</span>
+        <span className="truncate">{labelOf(value)}</span>
         <ChevronDown className="size-4 shrink-0 text-muted" />
       </Popover.Trigger>
       <Popover.Portal>
@@ -116,7 +126,7 @@ export function Combobox({
                 )}
               >
                 <Check className={cn('size-4 shrink-0', option !== value && 'invisible')} />
-                {option}
+                {labelOf(option)}
               </li>
             ))}
           </ul>
