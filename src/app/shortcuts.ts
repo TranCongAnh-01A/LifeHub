@@ -9,9 +9,18 @@ function isTyping(target: EventTarget | null): boolean {
   return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
+const GOTO: Record<string, string> = {
+  '1': '/today',
+  '2': '/inbox',
+  '3': '/tasks',
+  '4': '/calendar',
+  '5': '/notes',
+  ',': '/settings',
+};
+
 /**
  * Phím tắt trong app (spec 4.6): Ctrl+1 Today, Ctrl+2 Inbox, Ctrl+3 Tasks, Ctrl+4 Calendar, Ctrl+5 Notes, Ctrl+K palette, Ctrl+N tạo Task (ở trang Notes: tạo ghi chú), Ctrl+, Settings, Ctrl+Q thoát.
- * Không bắt phím khi đang gõ, trừ Ctrl+Q (và Ctrl+N ở trang Notes).
+ * Khi đang gõ chỉ chạy Ctrl+K, Ctrl+Q, Ctrl+1…5, Ctrl+, (và Ctrl+N ở trang Notes); các phím khác bị chặn.
  */
 export function useAppShortcuts() {
   const navigate = useNavigate();
@@ -35,28 +44,17 @@ export function useAppShortcuts() {
         createNote();
         return;
       }
+      // Ctrl+1…5 và Ctrl+, không xung đột với việc gõ chữ nên chạy cả khi đang ở ô nhập / trình soạn thảo (UX-09).
+      const dest = GOTO[e.key];
+      if (dest) {
+        e.preventDefault();
+        void navigate(dest);
+        return;
+      }
       if (isTyping(e.target)) return;
       if (e.key.toLowerCase() === 'n') {
         e.preventDefault();
         useUiStore.getState().setCreateTaskOpen(true);
-      } else if (e.key === '1') {
-        e.preventDefault();
-        void navigate('/today');
-      } else if (e.key === '3') {
-        e.preventDefault();
-        void navigate('/tasks');
-      } else if (e.key === '4') {
-        e.preventDefault();
-        void navigate('/calendar');
-      } else if (e.key === '2') {
-        e.preventDefault();
-        void navigate('/inbox');
-      } else if (e.key === '5') {
-        e.preventDefault();
-        void navigate('/notes');
-      } else if (e.key === ',') {
-        e.preventDefault();
-        void navigate('/settings');
       }
     };
     window.addEventListener('keydown', onKey);

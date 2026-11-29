@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { PencilLine } from 'lucide-react';
+import { Check, PencilLine } from 'lucide-react';
 import { errorMessage, inboxCreate, settingsGet } from '@/lib/ipc/commands';
 import { LANG_CACHE_KEY, translate, type TFunction } from '@/lib/i18n';
 import { applyTheme } from '@/lib/theme/theme';
@@ -14,12 +14,16 @@ function cachedLanguage(): Language {
   }
 }
 
+/** Thời gian hiện dấu ✓ báo đã lưu trước khi ẩn cửa sổ. */
+const SAVED_MS = 400;
+
 // Cửa sổ Quick Capture: nhỏ, không viền. Hành vi giữ nguyên phase A; giao diện dùng token.
 export function QuickCapture() {
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   // Cửa sổ này là một WebView riêng, không có QueryClientProvider của app chính: đọc settings trực tiếp.
   // Lỗi (core chưa có settings_get) thì dùng bản cache của ngôn ngữ/theme.
@@ -50,6 +54,7 @@ export function QuickCapture() {
         if (!focused) return;
         setText('');
         setError(null);
+        setSaved(false);
         inputRef.current?.focus();
       })
       .then((fn) => {
@@ -74,6 +79,9 @@ export function QuickCapture() {
         await inboxCreate(text);
         setText('');
         setError(null);
+        // UX-17: báo đã lưu ~400 ms rồi mới ẩn cửa sổ.
+        setSaved(true);
+        await new Promise((resolve) => window.setTimeout(resolve, SAVED_MS));
         hide();
       } catch (err) {
         setError(errorMessage(err));
@@ -99,7 +107,14 @@ export function QuickCapture() {
           className="w-full bg-transparent text-lg text-text outline-none placeholder:text-muted"
         />
       </div>
-      <p className="mt-1 pl-8 text-xs text-muted">{t('capture.syntaxHint')}</p>
+      {saved ? (
+        <p role="status" className="mt-1 flex items-center gap-1 pl-8 text-xs text-primary">
+          <Check className="size-3.5" aria-hidden />
+          {t('capture.saved')}
+        </p>
+      ) : (
+        <p className="mt-1 pl-8 text-xs text-muted">{t('capture.hint')}</p>
+      )}
       {error && (
         <p role="alert" className="pl-8 text-xs text-danger">
           {error}
