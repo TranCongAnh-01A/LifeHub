@@ -1,6 +1,6 @@
 # LifeHub
 
-> **English summary:** LifeHub is a local-first Windows desktop app (Tauri 2, Rust, React 19, SQLite) that puts your inbox, tasks, projects, calendar, notes and daily dashboard in one place. Everything is stored in a single SQLite file on your machine: no account, no telemetry. The only network call is the update check against GitHub Releases. Download the installer from the [latest release](https://github.com/TranCongAnh-01A/MySpace/releases/latest) (not code-signed yet, so Windows SmartScreen shows a warning; see [below](#windows-smartscreen-cảnh-báo-khi-cài)).
+> **English summary:** LifeHub is a local-first Windows desktop app (Tauri 2, Rust, React 19, SQLite) that puts your inbox, tasks, projects, calendar, notes and daily dashboard in one place. Everything is stored in a single SQLite file on your machine: no account, no telemetry. The only network call is the update check against GitHub Releases. Download the installer from the [latest release](https://github.com/TranCongAnh-01A/LifeHub/releases/latest) (not code-signed yet, so Windows SmartScreen shows a warning; see [below](#windows-smartscreen-cảnh-báo-khi-cài)).
 
 Ứng dụng desktop Windows để quản lý việc cần làm. Dữ liệu nằm trong một file trên máy của bạn, không cần tài khoản, không gửi đi đâu.
 
@@ -42,7 +42,7 @@ Ngoài ra: nhắc nhở bằng thông báo Windows, khay hệ thống, khởi đ
 
 ## Cài đặt
 
-1. Tải `LifeHub_x.y.z_x64-setup.exe` ở trang [Releases (bản mới nhất)](https://github.com/TranCongAnh-01A/MySpace/releases/latest).
+1. Tải `LifeHub_x.y.z_x64-setup.exe` ở trang [Releases (bản mới nhất)](https://github.com/TranCongAnh-01A/LifeHub/releases/latest).
 2. Chạy file. Cài theo người dùng hiện tại, **không cần quyền quản trị**.
 3. Cần Windows 10/11 có WebView2 (Windows 11 có sẵn).
 

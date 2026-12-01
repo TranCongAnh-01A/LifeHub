@@ -7,7 +7,7 @@
 ---
 
 ## 1. Tổng quan Dự án
-- **Tên dự án:** LifeHub (repo/thư mục: MySpace) — chờ người dùng chốt tên và identifier `com.lifehub.app`
+- **Tên dự án:** LifeHub (repo GitHub: LifeHub, đổi từ MySpace 2026-12-01; thư mục máy vẫn là MySpace) — chờ người dùng chốt tên và identifier `com.lifehub.app`
 - **Thư mục:** `D:\04.Project_me\MySpace`
 - **Mục tiêu chính:** ứng dụng desktop Windows (`.exe`) local-first gom Inbox/Quick Capture, Tasks, Projects, Calendar, Notes, Dashboard; dự án chủ lực cho CV. Spec: [./spec/lifehub_spec_20261126.md](./spec/lifehub_spec_20261126.md)
 - **Đối tượng người dùng:** một người dùng trên Windows 10/11, không tài khoản
@@ -36,7 +36,7 @@ flowchart LR
 
 ## 4. Ràng buộc Kỹ thuật & Nghiệp vụ
 - Ràng buộc kỹ thuật: offline hoàn toàn; không tải script/font từ mạng; capability Tauri tối thiểu; một kết nối ghi SQLite.
-- **Git/GitHub:** có git, remote `origin` = https://github.com/TranCongAnh-01A/MySpace.git, nhánh mặc định `main` (kiểm tra 2026-11-26). Máy chưa cài `gh`. `.gitignore` đã tạo (A1).
+- **Git/GitHub:** có git, remote `origin` = https://github.com/TranCongAnh-01A/LifeHub.git (đổi tên từ `MySpace` ngày 2026-12-01; GitHub tự chuyển hướng tên cũ), nhánh mặc định `main` (kiểm tra 2026-11-26). Máy chưa cài `gh`. `.gitignore` đã tạo (A1).
 - Ràng buộc nghiệp vụ: xem quy tắc đã chốt ở [analysis mục 3](./plan/lifehub_analysis_20261126.md) và [schema mục 3](./plan/lifehub_schema_20261126.md).
 - Các quy định đặc thù (pháp lý, bảo mật ngành, v.v.): ...
 
